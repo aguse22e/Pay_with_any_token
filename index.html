@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="en" data-type="software">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="page-type" content="software">
+<meta name="site-kind" content="software">
+<meta name="description" content="Pay with any token: a merchant prices in IDR, the customer pays with SOL, USDT, USDC or BONK, and the merchant receives USDC. Live quotes, wallet payment, and a clearly labelled demo mode.">
+<meta property="og:title" content="Pay with Any Token — Solana Pay checkout in IDR">
+<meta property="og:description" content="Pay with any token: a merchant prices in IDR, the customer pays with SOL, USDT, USDC or BONK, and the merchant receives USDC. Live quotes, wallet payment, and a clearly labelled demo mode.">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary">
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%3E%3Crect%20x='1'%20y='1'%20width='22'%20height='22'%20rx='6'%20fill='%231B1B1F'/%3E%3Cg%20fill='none'%20stroke='%23FCFCF9'%20stroke-width='1.8'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Cpath%20d='M7.5%208.5h8.6l-2.4-2.4'/%3E%3Cpath%20d='M16.5%2015.5H7.9l2.4%202.4'/%3E%3C/g%3E%3C/svg%3E">
+<meta name="theme-color" content="#FCFCF9">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://api.coingecko.com https://pro-api.coingecko.com https://lite-api.jup.ag https://api.mainnet-beta.solana.com; script-src 'self'; style-src 'self'; img-src data:; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
+<title>Pay with Any Token — Solana Pay checkout in IDR</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="wrap">
+<a class="skip-link" href="#converterPanel">Skip to converter</a>
+<header class="masthead">
+  <div class="brand">
+    <svg class="brand-mark" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="1" y="1" width="22" height="22" rx="6" fill="#1B1B1F"/><g fill="none" stroke="#FCFCF9" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7.5 8.5h8.6l-2.4-2.4"/><path d="M16.5 15.5H7.9l2.4 2.4"/></g></svg>
+    <div class="brand-text">
+      <h1 class="brand-name">Pay with Any Token</h1>
+      <p class="brand-tag">Solana Pay checkout in IDR</p>
+    </div>
+  </div>
+  <div class="status" aria-live="polite">
+    <span id="statusBadge" class="badge badge-wait">Loading prices…</span>
+    <span id="lastUpdated" class="muted"></span>
+    <span id="countdown" class="muted"></span>
+    <div class="refresh-bar" aria-hidden="true"><div id="countdownRing" class="refresh-fill"></div></div>
+  </div>
+</header>
+
+<nav class="steps" aria-label="Checkout steps">
+  <ol id="stepList">
+    <li data-step="1" class="step"><span class="step-num" aria-hidden="true">1</span><span class="step-label">Amount</span></li>
+    <li data-step="2" class="step"><span class="step-num" aria-hidden="true">2</span><span class="step-label">Choose token</span></li>
+    <li data-step="3" class="step"><span class="step-num" aria-hidden="true">3</span><span class="step-label">Review</span></li>
+    <li data-step="4" class="step"><span class="step-num" aria-hidden="true">4</span><span class="step-label">Pay</span></li>
+  </ol>
+  <p id="stepLine" class="step-line" aria-hidden="true"></p>
+</nav>
+
+<main>
+  <section class="converter" id="converterPanel" aria-labelledby="converterHeading">
+    <h2 id="converterHeading">Convert &amp; quote</h2>
+
+    <label class="send-label" for="amountIdr">You send</label>
+    <div class="amount-field">
+      <input id="amountIdr" type="number" min="1" max="1000000000000" step="1000" value="50000" inputmode="numeric" aria-label="Amount in IDR">
+      <span class="amount-currency" aria-hidden="true">IDR</span>
+    </div>
+
+    <div class="swap-divider" aria-hidden="true"><svg class="swap-arrow" viewBox="0 0 24 24" width="16" height="16"><path d="M12 4v14m0 0l-5-5m5 5l5-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+
+    <p class="pay-label">Pay with</p>
+    <div class="tokens" id="tokenPicker" role="group" aria-label="Payment token">
+      <button class="token-btn" data-symbol="SOL" type="button" aria-pressed="true">
+        <svg class="token-mark mark-sol" viewBox="0 0 36 36" aria-hidden="true" focusable="false"><circle cx="18" cy="18" r="18" fill="#7C3AED"/><g fill="#ffffff"><path d="M11 12.6l1.6-1.6h12.8l-1.6 1.6H11z"/><path d="M11 18.6l1.6-1.6h12.8l-1.6 1.6H11z"/><path d="M11 24.6l1.6-1.6h12.8l-1.6 1.6H11z"/></g></svg>
+        <span class="token-symbol">SOL<span class="token-change" id="change-SOL"></span></span><span class="token-name">Solana</span><span class="token-price" id="price-SOL">Loading…</span>
+      </button>
+      <button class="token-btn" data-symbol="USDT" type="button" aria-pressed="false">
+        <svg class="token-mark mark-usdt" viewBox="0 0 36 36" aria-hidden="true" focusable="false"><circle cx="18" cy="18" r="18" fill="#26A17B"/><text x="18" y="24" text-anchor="middle" font-size="17" font-weight="700" fill="#ffffff">₮</text></svg>
+        <span class="token-symbol">USDT<span class="token-change" id="change-USDT"></span></span><span class="token-name">Tether</span><span class="token-price" id="price-USDT">Loading…</span>
+      </button>
+      <button class="token-btn" data-symbol="USDC" type="button" aria-pressed="false">
+        <svg class="token-mark mark-usdc" viewBox="0 0 36 36" aria-hidden="true" focusable="false"><circle cx="18" cy="18" r="18" fill="#2775CA"/><text x="18" y="24" text-anchor="middle" font-size="17" font-weight="700" fill="#ffffff">$</text></svg>
+        <span class="token-symbol">USDC<span class="token-change" id="change-USDC"></span></span><span class="token-name">USD Coin</span><span class="token-price" id="price-USDC">Loading…</span>
+      </button>
+      <button class="token-btn" data-symbol="BONK" type="button" aria-pressed="false">
+        <svg class="token-mark mark-bonk" viewBox="0 0 36 36" aria-hidden="true" focusable="false"><circle cx="18" cy="18" r="18" fill="#F7931A"/><text x="18" y="24" text-anchor="middle" font-size="17" font-weight="700" fill="#ffffff">B</text></svg>
+        <span class="token-symbol">BONK<span class="token-change" id="change-BONK"></span></span><span class="token-name">Bonk</span><span class="token-price" id="price-BONK">Loading…</span>
+      </button>
+    </div>
+
+    <div id="quoteSkeleton" class="skeleton" aria-hidden="true">
+      <div class="sk-line sk-big"></div>
+      <div class="sk-line"></div>
+      <div class="sk-line"></div>
+      <div class="sk-line sk-short"></div>
+    </div>
+
+    <div id="quoteEmpty" class="empty hidden">
+      <p><strong>No quote yet.</strong></p>
+      <p>Enter an amount above and pick a token to see a live quote.</p>
+    </div>
+
+    <div id="quoteError" class="error hidden" role="alert"></div>
+
+    <div id="quoteCard" class="quote hidden">
+      <div class="figures">
+        <div class="row hero-row">
+          <span class="fig-label">You pay</span>
+          <strong id="payAmount" class="fig-amount">—</strong>
+          <span id="payAmountFiat" class="fig-fiat muted">—</span>
+        </div>
+        <div class="fig-divider" aria-hidden="true"><span>converts to</span></div>
+        <div class="row hero-row">
+          <span class="fig-label">Merchant receives</span>
+          <strong id="receiveAmount" class="fig-amount">—</strong>
+          <span id="receiveAmountFiat" class="fig-fiat muted">—</span>
+        </div>
+      </div>
+      <div class="quote-meta">
+        <div class="row"><span>Rate</span><span id="rateLine">—</span></div>
+        <div class="row"><span>Route</span><span id="routeLine">—</span></div>
+      </div>
+      <div class="quote-head">
+        <span id="freshnessBadge" class="badge badge-live">Fresh</span>
+        <span id="quoteFreshness" class="muted small"></span>
+      </div>
+      <p class="muted small" id="quoteUpdated"></p>
+    </div>
+
+    <button id="payBtn" class="pay" type="button" disabled>Pay</button>
+    <p id="payHint" class="muted small">No live quote yet — enter an amount and pick a token.</p>
+    <button id="refreshBtn" class="secondary" type="button">Refresh prices</button>
+    <p class="note">Quotes are live. Payment needs a connected wallet (or demo mode) and a fresh quote.</p>
+  </section>
+
+  <section class="receipt" id="receiptPanel" aria-labelledby="receiptHeading">
+    <h2 id="receiptHeading">Quote details</h2>
+    <dl class="receipt-grid">
+      <div class="stat">
+        <dt>Minimum received</dt>
+        <dd id="minReceived">—</dd>
+      </div>
+      <div class="stat">
+        <dt>Price impact</dt>
+        <dd id="impactLine">—</dd>
+        <div class="impact-bar" role="img" id="impactBar" aria-label="Price impact bar">
+          <div id="impactFill" class="impact-fill"></div>
+        </div>
+      </div>
+      <div class="stat stat-wide">
+        <dt>Liquidity</dt>
+        <dd class="verdict"><span id="verdictBadge" class="badge">—</span><span id="verdictText" class="muted"></span></dd>
+      </div>
+    </dl>
+    <p class="muted small" id="quoteNote">Quote via Jupiter, 0.5% slippage. Prices by CoinGecko.</p>
+  </section>
+
+  <section class="receipt" id="poolPanel" aria-labelledby="poolHeading">
+    <h2 id="poolHeading">On-chain pool</h2>
+    <p class="muted small" id="poolEmpty">Pool details need a CoinGecko Analyst API key in <code>config.js</code>. Without a key this panel stays empty and the checkout above runs fully keyless.</p>
+    <dl class="receipt-grid hidden" id="poolBody">
+      <div class="stat stat-wide">
+        <dt>Top pool</dt>
+        <dd id="poolName">—</dd>
+      </div>
+      <div class="stat">
+        <dt>DEX price</dt>
+        <dd id="poolPrice">—</dd>
+      </div>
+      <div class="stat">
+        <dt>Liquidity (reserve)</dt>
+        <dd id="poolLiquidity">—</dd>
+      </div>
+      <div class="stat">
+        <dt>Volume 24h</dt>
+        <dd id="poolVolume">—</dd>
+      </div>
+    </dl>
+    <p class="muted small" id="poolNote">On-chain pool data by CoinGecko. Shown for information only; the quote above never depends on it.</p>
+  </section>
+
+  <section class="panel merchant" id="merchantPanel" aria-labelledby="merchantHeading">
+    <h2 id="merchantHeading">Merchant</h2>
+    <label for="productName">Product name
+      <input id="productName" type="text" value="Kopi Susu Gula Aren" maxlength="100" autocomplete="off">
+    </label>
+    <label for="merchantWallet">Merchant Solana wallet (receives USDC)
+      <input id="merchantWallet" type="text" placeholder="Paste merchant wallet address" autocomplete="off" spellcheck="false">
+    </label>
+    <p id="walletHint" class="hint">Paste the wallet that will receive the USDC settlement.</p>
+    <p id="ataHint" class="hint"></p>
+
+    <div id="merchantSummary" class="summary hidden" aria-live="polite">
+      <h3>Order summary</h3>
+      <dl>
+        <div><dt>Product</dt><dd id="summaryProduct">—</dd></div>
+        <div><dt>Amount</dt><dd id="summaryAmount">—</dd></div>
+        <div><dt>Merchant wallet</dt><dd>
+          <code id="summaryAddress">—</code>
+          <button id="addrToggle" class="mini" type="button" aria-expanded="false">Show full</button>
+          <button id="addrCopy" class="mini" type="button">Copy</button>
+          <span id="copyFeedback" class="muted small" role="status"></span>
+        </dd></div>
+      </dl>
+      <p class="warning"><strong>Double-check the merchant address before paying.</strong> A payment sent to the wrong address cannot be reversed.</p>
+    </div>
+  </section>
+
+  <section class="panel wallet" id="walletPanel" aria-labelledby="walletHeading">
+    <h2 id="walletHeading">Wallet</h2>
+    <div id="demoBanner" class="demo-banner hidden" role="status"><strong>Demo mode.</strong> No real transaction will be sent. The walk-through below shows what would happen on mainnet.</div>
+    <p id="walletStatus" class="wallet-status">No wallet connected.</p>
+    <p id="walletAddressLine" class="muted small hidden">Connected wallet: <code id="walletAddress">—</code> <button id="walletCopy" class="mini" type="button">Copy</button></p>
+    <div class="wallet-actions">
+      <button id="connectPhantomBtn" class="secondary" type="button">Connect Phantom</button>
+      <button id="connectSolflareBtn" class="secondary" type="button">Connect Solflare</button>
+      <button id="demoBtn" class="secondary" type="button">Try demo (no wallet)</button>
+      <button id="disconnectBtn" class="secondary hidden" type="button">Disconnect</button>
+    </div>
+    <p id="walletNote" class="hint">Your wallet signs the payment in your own browser. This page never sees your secret key.</p>
+    <p id="walletError" class="error hidden" role="alert"></p>
+  </section>
+
+  <section class="panel review hidden" id="reviewPanel" aria-labelledby="reviewHeading">
+    <h2 id="reviewHeading">Review payment</h2>
+    <dl class="receipt-grid">
+      <div class="stat"><dt>You pay</dt><dd id="reviewPay">—</dd></div>
+      <div class="stat"><dt>Merchant receives</dt><dd id="reviewReceive">—</dd></div>
+      <div class="stat"><dt>Rate</dt><dd id="reviewRate">—</dd></div>
+      <div class="stat"><dt>Route</dt><dd id="reviewRoute">—</dd></div>
+      <div class="stat stat-wide"><dt>Minimum received (0.5% slippage)</dt><dd id="reviewMin">—</dd></div>
+      <div class="stat stat-wide"><dt>Merchant wallet</dt><dd><code id="reviewMerchant">—</code></dd></div>
+    </dl>
+    <p id="reviewFee" class="note">Your wallet will show the exact Solana network fee before you sign. Nothing is sent until you approve it there.</p>
+    <p id="reviewWarning" class="warning hidden"></p>
+    <p id="reviewError" class="error hidden" role="alert"></p>
+    <div class="wallet-actions">
+      <button id="confirmPayBtn" class="pay" type="button">Confirm &amp; sign in wallet</button>
+      <button id="cancelReviewBtn" class="secondary" type="button">Back</button>
+    </div>
+  </section>
+
+  <section class="panel result hidden" id="resultPanel" aria-labelledby="resultHeading">
+    <h2 id="resultHeading">Payment result</h2>
+    <p id="resultTitle" class="result-title">—</p>
+    <p id="resultText" class="muted">—</p>
+    <p id="resultSigLine" class="hidden">Transaction: <a id="resultSig" href="#" target="_blank" rel="noopener">—</a></p>
+    <p id="resultDemo" class="demo-banner hidden" role="status"><strong>Demo — no real transaction was sent.</strong></p>
+    <button id="resultDoneBtn" class="secondary" type="button">Done</button>
+  </section>
+</main>
+
+<footer class="foot">
+  <div class="foot-inner">
+    <p class="foot-line">Data by CoinGecko and quotes by Jupiter, refreshing every 60 seconds.</p>
+    <p class="muted small foot-line">Payments on mainnet are real and cannot be reversed. Demo mode sends no real transaction.</p>
+  </div>
+</footer>
+</div>
+
+<script src="config.js"></script>
+<script src="vendor/solana-web3.iife.min.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
