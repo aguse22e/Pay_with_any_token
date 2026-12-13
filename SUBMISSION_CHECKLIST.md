@@ -10,8 +10,17 @@ Prizes (this track): 1st $3,000 USDC + 1-year CoinGecko API Lite plan;
 
 ## Submission requirements (from the official listing)
 
-- [ ] Public GitHub repo — BLOCKED 13 Dec 2026: aguse22e linked and verified, name pay-with-any-token confirmed free, but connector create_repository returned 403 "Resource not accessible by integration" (GitHub App cannot create repos). Manual step for user: create an EMPTY public repo named pay-with-any-token at github.com/new under aguse22e (no README/gitignore/license), make sure the app repository selection includes it, then push is one snapshot command (12 safe files, 637,507 bytes, manifest validated UTF-8; excludes config.js, .taste-skill/, shots/). Never create it under anen34.
-- [ ] Live app / demo link (GitHub Pages) — pending repo above; enable Pages from the main branch root, then verify the live demo shows live prices (not a blank page) as a judge opening it first time.
+- [x] Public GitHub repo — DONE 13 Dec 2026: user created empty public repo
+  aguse22e/Pay_with_any_token (exact name with capitals/underscores), 12 safe
+  files pushed to main in one snapshot commit
+  57289dfe85725c6b7cb409f6a758fd516eca68ba, contents read back and verified
+  (project README, no config.js/.taste-skill/shots/secrets).
+  https://github.com/aguse22e/Pay_with_any_token
+- [ ] Live app / demo link (GitHub Pages) — repo pushed 13 Dec 2026, Pages
+  NOT enabled yet (aguse22e.github.io/Pay_with_any_token/ returned 404;
+  connector has no Pages tool). Manual one-click step for user: repo
+  Settings > Pages > Deploy from a branch > main / (root) > Save. Then
+  verify the live demo shows live prices as a judge opening it first time.
 - [ ] Demo video, max 3 minutes (YouTube, Loom, or X) — not made yet
 - [x] README with setup steps — done (`README.md`)
 - [x] `.env.example` / config template with no real keys — done (`config.example.js`)
