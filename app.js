@@ -136,6 +136,9 @@ function parsePaymentLink(search) {
       else params.currency = cur;
     } else if (key === 'product') {
       params.product = stripControlChars(value).slice(0, 100);
+    } else if (key === 'v') {
+      // Cache-busting version marker only; never a payment instruction.
+      continue;
     } else if (key === 'token') {
       var sym = value.toUpperCase();
       if (PAYMENT_LINK_TOKENS.indexOf(sym) === -1) errors.push('"token" must be SOL, USDT, USDC or BONK.');
