@@ -716,13 +716,93 @@ function payAllowed() {
   });
 }
 
+var slidePayProgress = 0;
+function renderSlidePay() {
+  var track = $('slidePay');
+  var thumb = $('slidePayThumb');
+  var fill = $('slidePayFill');
+  if (!track || !thumb || !fill) return;
+  var maxX = Math.max(0, track.clientWidth - thumb.offsetWidth - 8);
+  thumb.style.transform = 'translateX(' + (maxX * slidePayProgress) + 'px)';
+  fill.style.width = ((thumb.offsetWidth + 8 + maxX * slidePayProgress) / Math.max(1, track.clientWidth) * 100) + '%';
+  thumb.setAttribute('aria-valuenow', String(Math.round(slidePayProgress * 100)));
+}
+function resetSlidePay() {
+  slidePayProgress = 0;
+  var track = $('slidePay');
+  if (track) track.classList.remove('is-sliding');
+  renderSlidePay();
+}
+function completeSlidePay() {
+  slidePayProgress = 1;
+  renderSlidePay();
+  openReview();
+  setTimeout(resetSlidePay, 250);
+}
+function initSlidePay() {
+  var track = $('slidePay');
+  var thumb = $('slidePayThumb');
+  if (!track || !thumb) return;
+  var dragging = false;
+  function setFromClientX(clientX) {
+    var rect = track.getBoundingClientRect();
+    var maxX = Math.max(1, rect.width - thumb.offsetWidth - 8);
+    var x = clientX - rect.left - thumb.offsetWidth / 2 - 4;
+    slidePayProgress = Math.max(0, Math.min(1, x / maxX));
+    renderSlidePay();
+  }
+  thumb.addEventListener('pointerdown', function (ev) {
+    if (thumb.disabled || !payAllowed().allowed) { updatePayButton(); return; }
+    dragging = true;
+    track.classList.add('is-sliding');
+    if (thumb.setPointerCapture) thumb.setPointerCapture(ev.pointerId);
+    setFromClientX(ev.clientX);
+    ev.preventDefault();
+  });
+  thumb.addEventListener('pointermove', function (ev) {
+    if (!dragging) return;
+    setFromClientX(ev.clientX);
+    ev.preventDefault();
+  });
+  function endDrag(ev) {
+    if (!dragging) return;
+    dragging = false;
+    track.classList.remove('is-sliding');
+    if (slidePayProgress >= 0.92 && payAllowed().allowed) completeSlidePay();
+    else resetSlidePay();
+    if (ev) ev.preventDefault();
+  }
+  thumb.addEventListener('pointerup', endDrag);
+  thumb.addEventListener('pointercancel', endDrag);
+  thumb.addEventListener('keydown', function (ev) {
+    if (thumb.disabled || !payAllowed().allowed) { updatePayButton(); return; }
+    if (ev.key === 'ArrowRight' || ev.key === 'ArrowUp') slidePayProgress = Math.min(1, slidePayProgress + 0.25);
+    else if (ev.key === 'ArrowLeft' || ev.key === 'ArrowDown') slidePayProgress = Math.max(0, slidePayProgress - 0.25);
+    else if (ev.key === 'End') slidePayProgress = 1;
+    else if (ev.key === 'Home') slidePayProgress = 0;
+    else return;
+    ev.preventDefault();
+    renderSlidePay();
+    if (slidePayProgress >= 1) completeSlidePay();
+  });
+  window.addEventListener('resize', renderSlidePay);
+  renderSlidePay();
+}
 function updatePayButton() {
-  var btn = $('payBtn');
+  var track = $('slidePay');
+  var thumb = $('slidePayThumb');
+  var label = $('slidePayLabel');
   var hint = $('payHint');
   var check = payAllowed();
-  btn.disabled = !check.allowed;
-  btn.textContent = (state.wallet.demo && check.allowed) ? 'Pay (demo — no real transaction)' : 'Pay';
-  hint.textContent = check.reason;
+  if (track) track.classList.toggle('is-disabled', !check.allowed);
+  if (thumb) {
+    thumb.disabled = !check.allowed;
+    thumb.setAttribute('aria-disabled', check.allowed ? 'false' : 'true');
+    thumb.setAttribute('aria-label', (state.wallet.demo && check.allowed) ? 'Slide to pay in demo mode, no real transaction' : 'Slide to pay');
+  }
+  if (label) label.textContent = (state.wallet.demo && check.allowed) ? 'Slide to pay (demo)' : 'Slide to pay';
+  if (!check.allowed && slidePayProgress !== 0) resetSlidePay();
+  if (hint) hint.textContent = check.reason;
 }
 
 function renderSteps() {
@@ -1425,7 +1505,7 @@ function init() {
       document.body.removeChild(ta);
     }
   });
-  $('payBtn').addEventListener('click', openReview);
+  initSlidePay();
   $('confirmPayBtn').addEventListener('click', confirmPay);
   $('cancelReviewBtn').addEventListener('click', closeReview);
   $('resultDoneBtn').addEventListener('click', function () { $('resultPanel').classList.add('hidden'); });

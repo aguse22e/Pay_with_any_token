@@ -713,3 +713,72 @@ button.secondary:focus-visible { outline: 2px solid var(--ink); outline-offset: 
   .impact-fill { transition: none; }
   .refresh-fill { transition: none; }
 }
+
+/* ---------- slide to pay (below merchant Show full / Copy) ---------- */
+.slide-pay {
+  position: relative;
+  height: 58px;
+  margin-top: 16px;
+  overflow: hidden;
+  border: 1px solid var(--ink);
+  border-radius: 999px;
+  background: var(--ink);
+  color: var(--paper);
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: none;
+}
+.slide-pay-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 0;
+  background: var(--green);
+  opacity: 0.55;
+  pointer-events: none;
+}
+.slide-pay-label {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding-left: 48px;
+  font-size: 16px;
+  font-weight: 700;
+  pointer-events: none;
+}
+.slide-pay-thumb {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  width: 50px;
+  height: 48px;
+  border: 1px solid var(--paper);
+  border-radius: 999px;
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1;
+  cursor: grab;
+  touch-action: none;
+}
+.slide-pay-thumb:active { cursor: grabbing; }
+.slide-pay-thumb:focus-visible { outline: 3px solid var(--green); outline-offset: 2px; }
+.slide-pay.is-disabled {
+  background: var(--disabled-bg);
+  border-color: var(--hairline);
+  color: var(--disabled-text);
+}
+.slide-pay.is-disabled .slide-pay-thumb {
+  background: var(--paper);
+  border-color: var(--hairline);
+  color: var(--disabled-text);
+  cursor: not-allowed;
+}
+.slide-pay.is-sliding .slide-pay-thumb,
+.slide-pay.is-sliding .slide-pay-fill { transition: none; }
+.slide-pay-thumb, .slide-pay-fill { transition: transform 0.22s ease, width 0.22s ease; }
+@media (prefers-reduced-motion: reduce) {
+  .slide-pay-thumb, .slide-pay-fill { transition: none; }
+}

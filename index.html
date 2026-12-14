@@ -14,7 +14,7 @@
 <meta name="theme-color" content="#FCFCF9">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://api.coingecko.com https://pro-api.coingecko.com https://lite-api.jup.ag https://solana-rpc.publicnode.com https://public-solana-mainnet.rpcnode.dev https://public.rpc.solanavibestation.com https://rpc.magicblock.app https://api.mainnet-beta.solana.com; script-src 'self'; style-src 'self'; img-src data:; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
 <title>Pay with Any Token — Solana Pay checkout in IDR</title>
-<link rel="stylesheet" href="styles.css?v=20261214-2330">
+<link rel="stylesheet" href="styles.css?v=20261215-0012">
 </head>
 <body>
 <div class="wrap">
@@ -116,8 +116,6 @@
       <p class="muted small" id="quoteUpdated"></p>
     </div>
 
-    <button id="payBtn" class="pay" type="button" disabled>Pay</button>
-    <p id="payHint" class="muted small">No live quote yet — enter an amount and pick a token.</p>
     <button id="refreshBtn" class="secondary" type="button">Refresh prices</button>
     <p class="note">Quotes are live. Payment needs a connected wallet (or demo mode) and a fresh quote.</p>
   </section>
@@ -193,6 +191,12 @@
       </dl>
       <p class="warning"><strong>Double-check the merchant address before paying.</strong> A payment sent to the wrong address cannot be reversed.</p>
     </div>
+    <div id="slidePay" class="slide-pay is-disabled" aria-describedby="payHint">
+      <div id="slidePayFill" class="slide-pay-fill" aria-hidden="true"></div>
+      <span id="slidePayLabel" class="slide-pay-label">Slide to pay</span>
+      <button id="slidePayThumb" class="slide-pay-thumb" type="button" role="slider" aria-label="Slide to pay" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-disabled="true" disabled><span aria-hidden="true">&#8594;</span></button>
+    </div>
+    <p id="payHint" class="muted small" aria-live="polite">No live quote yet — enter an amount and pick a token.</p>
   </section>
 
   <section class="panel wallet" id="walletPanel" aria-labelledby="walletHeading">
@@ -249,6 +253,6 @@
 
 <script src="config.js"></script>
 <script src="vendor/solana-web3.iife.min.js"></script>
-<script src="app.js?v=20261214-2330"></script>
+<script src="app.js?v=20261215-0012"></script>
 </body>
 </html>
