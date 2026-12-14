@@ -13,7 +13,18 @@ var CG_SIMPLE_PRICE = 'https://api.coingecko.com/api/v3/simple/price';
 var CG_ONCHAIN_POOLS = 'https://pro-api.coingecko.com/api/v3/onchain/networks/solana/tokens/';
 var JUPITER_QUOTE = 'https://lite-api.jup.ag/swap/v1/quote';
 var JUPITER_SWAP = 'https://lite-api.jup.ag/swap/v1/swap';
-var SOLANA_RPC = 'https://api.mainnet-beta.solana.com';
+/* Public keyless Solana RPC endpoints, tried in order. The Solana
+ * Foundation endpoint refuses browser-origin requests (HTTP 403), so it
+ * is last; the others are public endpoints that accept browser reads.
+ * No API keys anywhere in this list. */
+var SOLANA_RPCS = [
+  'https://solana-rpc.publicnode.com',
+  'https://public-solana-mainnet.rpcnode.dev',
+  'https://public.rpc.solanavibestation.com',
+  'https://rpc.magicblock.app/mainnet',
+  'https://api.mainnet-beta.solana.com'
+];
+var SOLANA_RPC = SOLANA_RPCS[0];
 var SOLSCAN_TX = 'https://solscan.io/tx/';
 var TOKEN_PROGRAM_ID_STR = 'TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA';
 var ATA_PROGRAM_ID_STR = 'ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL';
@@ -457,20 +468,33 @@ function deserializeSwapTransaction(base64Tx) {
   }
 }
 
-/* One JSON-RPC call to the public Solana endpoint (read-only unless the
- * caller sends a transaction). Bounded at 30 s. */
+/* One JSON-RPC call to a public Solana endpoint (read-only unless the
+ * caller sends a transaction). Endpoints are tried in order; an HTTP
+ * refusal (403/429), a network failure, or a JSON-RPC error moves on to
+ * the next endpoint, and the endpoint that answers moves to the front
+ * for the next call. Each attempt is bounded at 10 s. */
 async function rpcCall(method, params, fetchImpl) {
   var doFetch = fetchImpl || fetch;
-  var res = await doFetch(SOLANA_RPC, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: method, params: params }),
-    signal: timeoutSignal(RPC_TIMEOUT_MS)
-  });
-  if (!res.ok) throw new Error('Solana network returned HTTP ' + res.status);
-  var data = await res.json();
-  if (data.error) throw new Error('Solana network error: ' + (data.error.message || JSON.stringify(data.error)));
-  return data.result;
+  var lastError = null;
+  for (var i = 0; i < SOLANA_RPCS.length; i++) {
+    var endpoint = SOLANA_RPCS[i];
+    try {
+      var res = await doFetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: method, params: params }),
+        signal: timeoutSignal(10000)
+      });
+      if (!res.ok) throw new Error('Solana network returned HTTP ' + res.status);
+      var data = await res.json();
+      if (data.error) throw new Error('Solana network error: ' + (data.error.message || JSON.stringify(data.error)));
+      if (i > 0) { SOLANA_RPCS.splice(i, 1); SOLANA_RPCS.unshift(endpoint); SOLANA_RPC = endpoint; }
+      return data.result;
+    } catch (e) {
+      lastError = e;
+    }
+  }
+  throw lastError || new Error('Solana network unreachable');
 }
 
 /* Does the merchant's USDC account exist on mainnet? Returns
@@ -1378,7 +1402,7 @@ function init() {
   });
   $('productName').addEventListener('input', renderMerchantSummary);
   $('merchantWallet').addEventListener('input', function () { renderWalletHint(); renderMerchantSummary(); scheduleAtaCheck(); });
-  $('refreshBtn').addEventListener('click', refreshPrices);
+  $('refreshBtn').addEventListener('click', function () { refreshPrices(); scheduleAtaCheck(); });
   $('addrToggle').addEventListener('click', function () {
     state.addressFull = !state.addressFull;
     renderMerchantSummary();
@@ -1484,7 +1508,7 @@ if (typeof module !== 'undefined' && module.exports) {
     buildDirectTransferTx: buildDirectTransferTx,
     confirmSignature: confirmSignature, payReadiness: payReadiness,
     walletBrowseLink: walletBrowseLink,
-    JUPITER_SWAP: JUPITER_SWAP, SOLANA_RPC: SOLANA_RPC, SOLSCAN_TX: SOLSCAN_TX,
+    JUPITER_SWAP: JUPITER_SWAP, SOLANA_RPC: SOLANA_RPC, SOLANA_RPCS: SOLANA_RPCS, SOLSCAN_TX: SOLSCAN_TX,
     TOKEN_PROGRAM_ID_STR: TOKEN_PROGRAM_ID_STR, ATA_PROGRAM_ID_STR: ATA_PROGRAM_ID_STR,
     SWAP_TIMEOUT_MS: SWAP_TIMEOUT_MS, RPC_TIMEOUT_MS: RPC_TIMEOUT_MS,
     USDC_MINT: USDC_MINT, USDC_DECIMALS: USDC_DECIMALS, SLIPPAGE_BPS: SLIPPAGE_BPS,
