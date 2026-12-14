@@ -814,14 +814,34 @@ function renderWalletHint() {
 function walletProvider(kind) {
   if (typeof window === 'undefined') return null;
   if (kind === 'phantom') {
+    var modern = window.phantom && window.phantom.solana;
+    if (modern && modern.isPhantom) return modern;
     var p = window.solana;
     return (p && p.isPhantom) ? p : null;
   }
   if (kind === 'solflare') {
     var s = window.solflare;
-    return (s && s.isSolflare) ? s : null;
+    if (s && s.isSolflare) return s;
+    var legacy = window.solana;
+    return (legacy && legacy.isSolflare) ? legacy : null;
   }
   return null;
+}
+
+/* On a phone browser no provider is injected, so the installed wallet app
+ * is invisible to this page. These official browse links reopen this same
+ * page inside the wallet app, where its provider exists and Connect works. */
+function walletBrowseLink(kind, pageUrl, refUrl) {
+  var url = encodeURIComponent(pageUrl);
+  var ref = encodeURIComponent(refUrl);
+  if (kind === 'phantom') return 'https://phantom.app/ul/browse/' + url + '?ref=' + ref;
+  if (kind === 'solflare') return 'https://solflare.com/ul/v1/browse/' + url + '?ref=' + ref;
+  return null;
+}
+
+function isMobileBrowser() {
+  return typeof navigator !== 'undefined' &&
+    /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || '');
 }
 
 function showWalletError(msg) {
@@ -856,12 +876,21 @@ function renderWallet() {
   }
   var phantom = walletProvider('phantom');
   var solflare = walletProvider('solflare');
-  $('connectPhantomBtn').disabled = !phantom || !!state.wallet.address;
-  $('connectSolflareBtn').disabled = !solflare || !!state.wallet.address;
+  var connected = !!state.wallet.address;
+  var phantomBtn = $('connectPhantomBtn');
+  var solflareBtn = $('connectSolflareBtn');
+  phantomBtn.disabled = connected;
+  solflareBtn.disabled = connected;
+  phantomBtn.textContent = phantom ? 'Connect Phantom'
+    : (isMobileBrowser() ? 'Open in Phantom' : 'Connect Phantom');
+  solflareBtn.textContent = solflare ? 'Connect Solflare'
+    : (isMobileBrowser() ? 'Open in Solflare' : 'Connect Solflare');
   $('demoBtn').disabled = !!state.wallet.address;
   var note = $('walletNote');
   if (!phantom && !solflare) {
-    note.textContent = 'No Solana wallet was detected in this browser. Install Phantom or Solflare, or use demo mode to walk through the payment without a wallet.';
+    note.textContent = isMobileBrowser()
+      ? 'No wallet was detected in this phone browser. Tap Open in Phantom or Open in Solflare to continue inside your wallet app, or use demo mode.'
+      : 'No Solana wallet was detected in this browser. Install Phantom or Solflare, or use demo mode to walk through the payment without a wallet.';
   } else if (phantom && !solflare) {
     note.textContent = 'Phantom detected. Solflare was not found in this browser.';
   } else if (!phantom && solflare) {
@@ -876,6 +905,10 @@ function renderWallet() {
 async function connectWallet(kind) {
   var provider = walletProvider(kind);
   if (!provider) {
+    if (isMobileBrowser()) {
+      window.location.href = walletBrowseLink(kind, window.location.href, window.location.origin);
+      return;
+    }
     showWalletError((kind === 'phantom' ? 'Phantom' : 'Solflare') + ' was not found in this browser. Install it, or use demo mode.');
     return;
   }
@@ -1386,6 +1419,19 @@ function init() {
   updatePayButton();
   renderSteps();
   renderWallet();
+  /* Wallet providers can be injected after init, especially inside a
+   * wallet app browser. Re-detect on load/pageshow and briefly poll. */
+  window.addEventListener('load', renderWallet);
+  window.addEventListener('pageshow', renderWallet);
+  var walletPolls = 0;
+  var walletPoll = setInterval(function () {
+    walletPolls += 1;
+    if (state.wallet.address || walletPolls > 20 ||
+        (walletProvider('phantom') && walletProvider('solflare'))) {
+      clearInterval(walletPoll);
+    }
+    renderWallet();
+  }, 500);
   selectToken(state.selectedToken);
   applyPaymentLink();
   if ($('merchantWallet').value.trim()) scheduleAtaCheck();
@@ -1437,6 +1483,7 @@ if (typeof module !== 'undefined' && module.exports) {
     getLatestBlockhash: getLatestBlockhash,
     buildDirectTransferTx: buildDirectTransferTx,
     confirmSignature: confirmSignature, payReadiness: payReadiness,
+    walletBrowseLink: walletBrowseLink,
     JUPITER_SWAP: JUPITER_SWAP, SOLANA_RPC: SOLANA_RPC, SOLSCAN_TX: SOLSCAN_TX,
     TOKEN_PROGRAM_ID_STR: TOKEN_PROGRAM_ID_STR, ATA_PROGRAM_ID_STR: ATA_PROGRAM_ID_STR,
     SWAP_TIMEOUT_MS: SWAP_TIMEOUT_MS, RPC_TIMEOUT_MS: RPC_TIMEOUT_MS,
