@@ -751,15 +751,15 @@ function initSlidePay() {
     slidePayProgress = Math.max(0, Math.min(1, x / maxX));
     renderSlidePay();
   }
-  thumb.addEventListener('pointerdown', function (ev) {
+  track.addEventListener('pointerdown', function (ev) {
     if (thumb.disabled || !payAllowed().allowed) { updatePayButton(); return; }
     dragging = true;
     track.classList.add('is-sliding');
-    if (thumb.setPointerCapture) thumb.setPointerCapture(ev.pointerId);
+    if (track.setPointerCapture) { try { track.setPointerCapture(ev.pointerId); } catch (e) {} }
     setFromClientX(ev.clientX);
     ev.preventDefault();
   });
-  thumb.addEventListener('pointermove', function (ev) {
+  track.addEventListener('pointermove', function (ev) {
     if (!dragging) return;
     setFromClientX(ev.clientX);
     ev.preventDefault();
@@ -772,8 +772,8 @@ function initSlidePay() {
     else resetSlidePay();
     if (ev) ev.preventDefault();
   }
-  thumb.addEventListener('pointerup', endDrag);
-  thumb.addEventListener('pointercancel', endDrag);
+  track.addEventListener('pointerup', endDrag);
+  track.addEventListener('pointercancel', endDrag);
   thumb.addEventListener('keydown', function (ev) {
     if (thumb.disabled || !payAllowed().allowed) { updatePayButton(); return; }
     if (ev.key === 'ArrowRight' || ev.key === 'ArrowUp') slidePayProgress = Math.min(1, slidePayProgress + 0.25);
@@ -1484,7 +1484,7 @@ function init() {
     state.quoteTimer = setTimeout(function () { updateQuote(); renderMerchantSummary(); renderSteps(); }, 600);
   });
   $('productName').addEventListener('input', renderMerchantSummary);
-  $('merchantWallet').addEventListener('input', function () { renderWalletHint(); renderMerchantSummary(); scheduleAtaCheck(); });
+  $('merchantWallet').addEventListener('input', function () { renderWalletHint(); renderMerchantSummary(); scheduleAtaCheck(); updatePayButton(); });
   $('refreshBtn').addEventListener('click', function () { refreshPrices(); scheduleAtaCheck(); });
   $('addrToggle').addEventListener('click', function () {
     state.addressFull = !state.addressFull;
