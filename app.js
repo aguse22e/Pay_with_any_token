@@ -1115,12 +1115,12 @@ function walletProvider(kind) {
 
 /* On a phone browser no provider is injected, so the installed wallet app
  * is invisible to this page. These official browse links reopen this same
- * page inside the wallet app, where its provider exists and Connect works. */
-function walletBrowseLink(kind, pageUrl, refUrl) {
+ * page inside the wallet app. Solflare's link must include v1 (/ul/v1/browse/): * without it Android reads 'browse' as the version and rejects the method, * so Android uses the native solflare:// scheme from Solflare's sample app. */
+function walletBrowseLink(kind, pageUrl, refUrl, userAgent) {
   var url = encodeURIComponent(pageUrl);
   var ref = encodeURIComponent(refUrl);
   if (kind === 'phantom') return 'https://phantom.com/ul/browse/' + url + '?ref=' + ref;
-  if (kind === 'solflare') return 'https://solflare.com/ul/browse/' + url + '?ref=' + ref;
+  if (kind === 'solflare') return (/Android/i.test(userAgent || '') ? 'solflare://ul/v1/browse/' : 'https://solflare.com/ul/v1/browse/') + url + '?ref=' + ref;
   return null;
 }
 
@@ -1191,7 +1191,7 @@ async function connectWallet(kind) {
   var provider = walletProvider(kind);
   if (!provider) {
     if (isMobileBrowser()) {
-      window.location.href = walletBrowseLink(kind, window.location.href, window.location.origin);
+      window.location.href = walletBrowseLink(kind, window.location.href, window.location.origin, navigator.userAgent);
       return;
     }
     showWalletError((kind === 'phantom' ? 'Phantom' : 'Solflare') + ' was not found in this browser. Install it, or use demo mode.');
