@@ -1,0 +1,12 @@
+<?php
+// Alternative to the .env file, for shared hosting where setting
+// environment variables is awkward: copy this file to config.php
+// and put your real CoinGecko API key there.
+// config.php is gitignored. NEVER commit it, and NEVER paste a
+// real key into this example file.
+//
+// COINGECKO_API_PLAN: "pro" for Analyst/Pro keys (pro-api host),
+// "demo" for a free Demo key (api.coingecko.com host).
+
+define('COINGECKO_API_KEY', 'your_key_here');
+define('COINGECKO_API_PLAN', 'pro');

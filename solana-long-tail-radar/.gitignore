@@ -1,0 +1,7 @@
+# API keys and secrets: NEVER commit these files.
+.env
+.env.local
+config.php
+
+# Server logs and caches
+*.log

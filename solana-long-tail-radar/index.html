@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Solana Long-Tail Radar: long-tail Solana tokens with a transparent risk score</title>
+<meta name="description" content="Solana Long-Tail Radar surfaces long-tail Solana tokens and pools from CoinGecko data and scores each one for risk from liquidity depth, turnover, volatility and pool age. Built for the Superteam x CoinGecko Long Tail hackathon, Analytics, Data and Media track.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <h1>Solana Long-Tail Radar</h1>
+    <p class="tagline">Long-tail Solana tokens and pools from CoinGecko data, each with a transparent risk score.</p>
+  </div>
+  <div class="top-actions">
+    <span id="sourceStatus" class="source-status">Loading</span>
+    <span id="updatedAt" class="updated"></span>
+    <button id="refreshBtn" type="button">Refresh</button>
+  </div>
+</header>
+
+<main>
+  <div id="demoBanner" class="banner" hidden>
+    <p><strong>Demo data.</strong> <span id="demoNote">Showing a bundled sample snapshot, not live prices.</span></p>
+    <button id="tryLiveBtn" type="button">Try live data</button>
+  </div>
+  <div id="errorBanner" class="banner banner-error" hidden></div>
+
+  <div class="view-tabs" role="tablist" aria-label="Data view">
+    <button type="button" role="tab" data-view="pools" aria-selected="true">Trending pools</button>
+    <button type="button" role="tab" data-view="newpools" aria-selected="false">New pools</button>
+    <button type="button" role="tab" data-view="tokens" aria-selected="false">Ecosystem tokens</button>
+  </div>
+  <p id="viewHint" class="view-hint"></p>
+
+  <section class="controls" aria-label="Search, filter and sort">
+    <label class="control grow">Search
+      <input id="searchInput" type="search" placeholder="Name or symbol, for example KOPI" autocomplete="off">
+    </label>
+    <label class="control">Risk band
+      <select id="bandSelect">
+        <option value="all">All bands</option>
+        <option value="Lower">Lower</option>
+        <option value="Moderate">Moderate</option>
+        <option value="High">High</option>
+        <option value="Extreme">Extreme</option>
+      </select>
+    </label>
+    <label class="control">Min liquidity (USD)
+      <input id="minLiquidity" type="number" min="0" step="any" placeholder="Any">
+    </label>
+    <label class="control">Sort by
+      <select id="sortSelect">
+        <option value="risk_desc">Risk score, high to low</option>
+        <option value="risk_asc">Risk score, low to high</option>
+        <option value="volume_desc">Volume 24h</option>
+        <option value="change_desc">24h change, high to low</option>
+        <option value="change_asc">24h change, low to high</option>
+        <option value="liquidity_desc">Liquidity</option>
+        <option value="newest">Newest pool first</option>
+      </select>
+    </label>
+    <label class="control check"><input id="watchlistOnly" type="checkbox"> Watchlist only</label>
+  </section>
+  <p id="resultCount" class="result-count" aria-live="polite"></p>
+
+  <div class="layout">
+    <section class="table-wrap" aria-label="Token list">
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">Token</th>
+            <th scope="col" class="num">Price</th>
+            <th scope="col" class="num">24h %</th>
+            <th scope="col" class="num">Volume 24h</th>
+            <th scope="col" class="num" id="liquidityHead">Liquidity</th>
+            <th scope="col" class="num">Market cap</th>
+            <th scope="col" class="num">Pool age</th>
+            <th scope="col" class="num">Risk</th>
+            <th scope="col"><span class="visually-hidden">Watchlist</span></th>
+          </tr>
+        </thead>
+        <tbody id="tokenTableBody">
+          <tr><td colspan="9">Loading radar data.</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <aside id="detail" class="detail" aria-label="Token detail">
+      <h2>Token detail</h2>
+      <p class="detail-empty" id="detailEmpty">Select a token in the table to see the metrics behind its risk score.</p>
+      <div id="detailBody" hidden>
+        <p class="detail-name" id="detailName"></p>
+        <p class="detail-sub" id="detailSub"></p>
+        <p class="detail-score"><span id="detailScore"></span> <span id="detailBand" class="band"></span></p>
+        <dl class="detail-grid" id="detailGrid"></dl>
+        <h3>How this score is built</h3>
+        <div id="detailParts"></div>
+        <button id="detailWatchBtn" type="button"></button>
+      </div>
+    </aside>
+  </div>
+
+  <section class="method" aria-label="Risk score methodology">
+    <h2>How the risk score works</h2>
+    <p class="method-lead">Every token scores 0 to 100. Higher means riskier. The score is a screening aid built only from CoinGecko market data, not a safety guarantee and not financial advice. Four components add up to the total:</p>
+    <div class="method-grid">
+      <div>
+        <h3>Liquidity depth, up to 40 points</h3>
+        <p>Thin pools are easy to move and hard to exit. Pools at or above $1M of reserve score 0 here; the points rise on a log scale as liquidity falls toward $1K. In the ecosystem view there is no pool reserve, so market cap stands in as the depth proxy and the detail panel says so.</p>
+      </div>
+      <div>
+        <h3>Turnover, up to 20 points</h3>
+        <p>24h volume divided by liquidity. A ratio near 0.3 looks like ordinary trading. Very high turnover suggests churn or wash activity, and very low turnover means you may not be able to sell. Both extremes add points.</p>
+      </div>
+      <div>
+        <h3>24h volatility, up to 25 points</h3>
+        <p>The size of the 24h price move, up or down. A move of 50 percent or more scores the full 25. Long-tail tokens routinely move this much, which is exactly why it is measured.</p>
+      </div>
+      <div>
+        <h3>Pool age, up to 15 points</h3>
+        <p>Brand-new pools carry the most unknowns, so a pool under a day old scores 15 and the points fade to 0 at 90 days. Where age is unknown, a neutral 8 points is used and labelled as unknown.</p>
+      </div>
+    </div>
+    <p class="bands-line">Bands: <span class="band band-lower">Lower 0 to 24</span> <span class="band band-moderate">Moderate 25 to 49</span> <span class="band band-high">High 50 to 74</span> <span class="band band-extreme">Extreme 75 to 100</span></p>
+  </section>
+</main>
+
+<footer>
+  <p>Data provided by <a href="https://www.coingecko.com/en/api" target="_blank" rel="noopener">CoinGecko</a>, including onchain pool data. Built by Agus Kurniawan for the Superteam x CoinGecko Long Tail hackathon, Analytics, Data and Media track. Solana Long-Tail Radar is a new feature built since 1 December 2026 on top of the earlier CoinScope project. Source: HTML, CSS, JavaScript and PHP only.</p>
+</footer>
+
+<script src="sample-data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
