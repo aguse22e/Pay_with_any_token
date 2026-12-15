@@ -28,6 +28,16 @@ var SOLANA_RPC = SOLANA_RPCS[0];
 var SOLSCAN_TX = 'https://solscan.io/tx/';
 var TOKEN_PROGRAM_ID_STR = 'TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA';
 var ATA_PROGRAM_ID_STR = 'ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL';
+var SYSTEM_PROGRAM_ID_STR = '11111111111111111111111111111111';
+var COMPUTE_BUDGET_PROGRAM_ID_STR = 'ComputeBudget111111111111111111111111111111';
+var TOKEN_ACCOUNT_BYTES = 165;
+/* Rent-exempt minimum for a 165-byte token account. Fallback display/balance
+ * figure only; the live value is fetched with
+ * getMinimumBalanceForRentExemption when the merchant has no USDC account. */
+var FALLBACK_ATA_RENT_LAMPORTS = 2039280;
+/* Conservative base + priority fee buffer checked against the payer SOL
+ * balance before the wallet prompt. The wallet shows the actual fee. */
+var ESTIMATED_FEE_LAMPORTS = 100000;
 var SWAP_TIMEOUT_MS = 60000; // Jupiter swap build: 60 s bound, never endless.
 var RPC_TIMEOUT_MS = 30000;
 var USDC_MINT = 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v';
