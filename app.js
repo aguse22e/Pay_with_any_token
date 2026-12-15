@@ -511,8 +511,165 @@ async function rpcCall(method, params, fetchImpl) {
 }
 
 /* Does the merchant's USDC account exist on mainnet? Returns
- * { ata, exists: true|false|null, error }. exists === null means the check
+ * { ata, exists: true|false|null, error, rentLamports }. exists === null means the check
  * itself failed (network), which is different from "account missing". */
+function formatSolLamports(lamports) {
+  if (lamports === null || typeof lamports === 'undefined') return formatSolLamports(FALLBACK_ATA_RENT_LAMPORTS);
+  var value = Number(lamports);
+  if (!isFinite(value)) value = FALLBACK_ATA_RENT_LAMPORTS;
+  var text = (value / 1000000000).toFixed(9);
+  while (text.length > 1 && text.charAt(text.length - 1) === '0') text = text.slice(0, -1);
+  if (text.charAt(text.length - 1) === '.') text = text.slice(0, -1);
+  return text;
+}
+function formatBaseUnits(amountBaseUnits, decimals) {
+  var digits = String(amountBaseUnits);
+  while (digits.length <= decimals) digits = '0' + digits;
+  var whole = decimals ? digits.slice(0, digits.length - decimals) : digits;
+  var fraction = decimals ? digits.slice(digits.length - decimals) : '';
+  while (fraction.length && fraction.charAt(fraction.length - 1) === '0') fraction = fraction.slice(0, -1);
+  return fraction ? whole + '.' + fraction : whole;
+}
+function decimalStringLess(a, b) {
+  var left = String(a);
+  var right = String(b);
+  while (left.length > 1 && left.charAt(0) === '0') left = left.slice(1);
+  while (right.length > 1 && right.charAt(0) === '0') right = right.slice(1);
+  if (left.length !== right.length) return left.length < right.length;
+  return left < right;
+}
+/* CreateIdempotent (data [1]) for the merchant USDC associated token
+ * account. Jupiter documents destinationTokenAccount as an account that is
+ * assumed to already be initialized, so when it is missing we create it in
+ * the same transaction, before the swap/transfer. The payer is the funder
+ * and pays the one-time rent; idempotent creation charges no rent and does
+ * not fail if the account appeared meanwhile with the correct owner/mint.
+ * Account order per the SPL associated-token-account program: funder,
+ * associated token account, owner, mint, system program, token program. */
+function createMerchantAtaInstruction(payerAddress, merchantAddress, merchantAta) {
+  var web3 = getWeb3();
+  return new web3.TransactionInstruction({
+    programId: new web3.PublicKey(ATA_PROGRAM_ID_STR),
+    keys: [
+      { pubkey: new web3.PublicKey(payerAddress), isSigner: true, isWritable: true },
+      { pubkey: new web3.PublicKey(merchantAta), isSigner: false, isWritable: true },
+      { pubkey: new web3.PublicKey(merchantAddress), isSigner: false, isWritable: false },
+      { pubkey: new web3.PublicKey(USDC_MINT), isSigner: false, isWritable: false },
+      { pubkey: new web3.PublicKey(SYSTEM_PROGRAM_ID_STR), isSigner: false, isWritable: false },
+      { pubkey: new web3.PublicKey(TOKEN_PROGRAM_ID_STR), isSigner: false, isWritable: false }
+    ],
+    data: new Uint8Array([1])
+  });
+}
+function instructionCreatesAta(ix, ata) {
+  return !!(ix && ix.programId && ix.programId.toBase58() === ATA_PROGRAM_ID_STR &&
+    ix.keys && ix.keys.length > 1 && ix.keys[1].pubkey.toBase58() === ata &&
+    ix.data && (ix.data[0] === 0 || ix.data[0] === 1));
+}
+function bumpComputeUnitLimit(instructions, extraUnits) {
+  for (var i = 0; i < instructions.length; i++) {
+    var ix = instructions[i];
+    if (ix.programId && ix.programId.toBase58() === COMPUTE_BUDGET_PROGRAM_ID_STR && ix.data && ix.data.length >= 5 && ix.data[0] === 2) {
+      var current = (ix.data[1] | (ix.data[2] << 8) | (ix.data[3] << 16) | (ix.data[4] << 24)) >>> 0;
+      var raised = Math.min(1400000, current + extraUnits);
+      var data = Uint8Array.from(ix.data);
+      data[1] = raised & 255;
+      data[2] = (raised >> 8) & 255;
+      data[3] = (raised >> 16) & 255;
+      data[4] = (raised >> 24) & 255;
+      ix.data = data;
+      return true;
+    }
+  }
+  return false;
+}
+
+async function fetchLookupTableAccounts(tx, fetchImpl) {
+  var web3 = getWeb3();
+  var lookups = (tx.message && tx.message.addressTableLookups) || [];
+  if (!lookups.length) return [];
+  var keys = lookups.map(function (lookup) { return lookup.accountKey.toBase58(); });
+  var result = await rpcCall('getMultipleAccounts', [keys, { encoding: 'base64' }], fetchImpl);
+  var values = result && result.value;
+  if (!values || values.length !== keys.length) {
+    throw new Error('Could not load the address lookup tables for the Jupiter transaction. No payment was sent; please retry.');
+  }
+  return values.map(function (account, i) {
+    if (!account || !account.data || !account.data[0]) {
+      throw new Error('Could not load an address lookup table for the Jupiter transaction. No payment was sent; please retry.');
+    }
+    return new web3.AddressLookupTableAccount({
+      key: new web3.PublicKey(keys[i]),
+      state: web3.AddressLookupTableAccount.deserialize(base64ToBytes(account.data[0]))
+    });
+  });
+}
+/* Insert merchant USDC account creation into Jupiter's unsigned versioned
+ * transaction, after any leading compute-budget instructions and before
+ * every setup/swap instruction, then recompile with the same lookup tables
+ * and blockhash. If Jupiter already creates that exact account in the
+ * transaction, its instruction is kept and nothing is duplicated. */
+async function prependMerchantAtaCreation(tx, payerAddress, merchantAddress, merchantAta, fetchImpl) {
+  var web3 = getWeb3();
+  var lookupAccounts = await fetchLookupTableAccounts(tx, fetchImpl);
+  var decompiled;
+  try {
+    decompiled = web3.TransactionMessage.decompile(tx.message, { addressLookupTableAccounts: lookupAccounts });
+  } catch (e) {
+    throw new Error('Could not safely add merchant USDC account creation to the Jupiter transaction. No payment was sent; please retry.');
+  }
+  for (var i = 0; i < decompiled.instructions.length; i++) {
+    if (instructionCreatesAta(decompiled.instructions[i], merchantAta)) {
+      return { transaction: tx, added: false, alreadyInTransaction: true };
+    }
+  }
+  var instructions = decompiled.instructions.slice();
+  var insertAt = 0;
+  while (insertAt < instructions.length && instructions[insertAt].programId.toBase58() === COMPUTE_BUDGET_PROGRAM_ID_STR) insertAt++;
+  instructions.splice(insertAt, 0, createMerchantAtaInstruction(payerAddress, merchantAddress, merchantAta));
+  bumpComputeUnitLimit(instructions, 60000);
+  var message = new web3.TransactionMessage({
+    payerKey: decompiled.payerKey,
+    recentBlockhash: decompiled.recentBlockhash,
+    instructions: instructions
+  }).compileToV0Message(lookupAccounts);
+  var prepared = new web3.VersionedTransaction(message);
+  if (prepared.serialize().length > 1232) {
+    throw new Error('Adding merchant USDC account creation would exceed the Solana transaction size limit for this route. No payment was sent; try another token or a smaller amount.');
+  }
+  return { transaction: prepared, added: true, alreadyInTransaction: false };
+}
+/* Pre-wallet balance gate, checked as far as RPC allows: payer token
+ * balance must cover the quoted amount, and payer SOL must cover the
+ * payment itself when paying in SOL, the merchant-account rent when that
+ * account must be created, and a network-fee buffer. Fails closed with a
+ * clear message before any wallet prompt. */
+async function checkPayerFunds(input, fetchImpl) {
+  var rentLamports = input.needsMerchantAta ? Number(input.merchantAtaRentLamports || FALLBACK_ATA_RENT_LAMPORTS) : 0;
+  var solResult = await rpcCall('getBalance', [input.payer], fetchImpl);
+  var solBalance = solResult && typeof solResult.value !== 'undefined' ? solResult.value : solResult;
+  var solNeeded = rentLamports + ESTIMATED_FEE_LAMPORTS + (input.tokenSymbol === 'SOL' ? Number(input.amountBaseUnits) : 0);
+  if (!isFinite(Number(solBalance)) || Number(solBalance) < solNeeded) {
+    throw new Error('Insufficient SOL: this payment needs about ' + formatSolLamports(solNeeded) + ' SOL available' + (rentLamports ? ' (including about ' + formatSolLamports(rentLamports) + ' SOL one-time rent to create the merchant USDC account)' : '') + ' for the payment, rent and network fee, but the connected wallet has ' + formatSolLamports(solBalance) + ' SOL. Top up SOL and try again. No payment was sent.');
+  }
+  var tokenBalance = null;
+  if (input.tokenSymbol !== 'SOL') {
+    var payerAta = deriveAtaAddress(input.payer, input.tokenMint);
+    try {
+      var tokenResult = await rpcCall('getTokenAccountBalance', [payerAta], fetchImpl);
+      tokenBalance = tokenResult && tokenResult.value ? tokenResult.value.amount : null;
+    } catch (e) {
+      var message = String((e && e.message) || e);
+      if (/could not find account|account not found|invalid param/i.test(message)) tokenBalance = '0';
+      else throw e;
+    }
+    if (tokenBalance === null || decimalStringLess(tokenBalance, input.amountBaseUnits)) {
+      throw new Error('Insufficient ' + input.tokenSymbol + ': this payment needs ' + formatBaseUnits(input.amountBaseUnits, input.tokenDecimals) + ' ' + input.tokenSymbol + ', but the connected wallet has ' + formatBaseUnits(tokenBalance || '0', input.tokenDecimals) + ' ' + input.tokenSymbol + '. No payment was sent.');
+    }
+  }
+  return { solBalanceLamports: Number(solBalance), solNeededLamports: solNeeded, rentLamports: rentLamports, estimatedFeeLamports: ESTIMATED_FEE_LAMPORTS, tokenBalanceBaseUnits: tokenBalance };
+}
+
 async function checkMerchantAta(merchantAddress, fetchImpl) {
   if (!isValidSolanaAddress(merchantAddress)) return { ata: null, exists: null, error: 'Not a valid Solana wallet address.' };
   var ata;
@@ -526,7 +683,15 @@ async function checkMerchantAta(merchantAddress, fetchImpl) {
     // getAccountInfo returns { value: <account>|null } — null means the
     // account does not exist yet.
     var exists = !!(info && info.value !== null && info.value !== undefined);
-    return { ata: ata, exists: exists, error: null };
+    var rentLamports = 0;
+    if (!exists) {
+      rentLamports = FALLBACK_ATA_RENT_LAMPORTS;
+      try {
+        var liveRent = Number(await rpcCall('getMinimumBalanceForRentExemption', [TOKEN_ACCOUNT_BYTES], fetchImpl));
+        if (isFinite(liveRent) && liveRent > 0) rentLamports = liveRent;
+      } catch (e2) { /* fallback figure only; creation itself is idempotent */ }
+    }
+    return { ata: ata, exists: exists, error: null, rentLamports: rentLamports };
   } catch (e) {
     return { ata: ata, exists: null, error: 'Could not check the merchant USDC account: ' + ((e && e.message) || e) };
   }
@@ -541,8 +706,8 @@ async function getLatestBlockhash(fetchImpl) {
 /* Direct USDC transfer (no swap): payer's USDC account -> merchant's USDC
  * account, TransferChecked (instruction 12) for the exact quoted amount.
  * Returns an unsigned legacy Transaction for the wallet to sign and send.
- * The merchant account must already exist (checked before this is called). */
-function buildDirectTransferTx(payerStr, merchantAtaStr, amountBaseUnits, blockhash) {
+ * When createMerchantAta is set, idempotent merchant-account creation is added before the transfer in the same transaction. */
+function buildDirectTransferTx(payerStr, merchantAtaStr, amountBaseUnits, blockhash, merchantStr, createMerchantAta) {
   var web3 = getWeb3();
   if (!web3) throw new Error('Solana library is not loaded.');
   if (!isValidSolanaAddress(payerStr) || !isValidSolanaAddress(merchantAtaStr)) throw new Error('Wallet address is not valid.');
@@ -569,6 +734,7 @@ function buildDirectTransferTx(payerStr, merchantAtaStr, amountBaseUnits, blockh
     data: data
   });
   var tx = new web3.Transaction();
+  if (createMerchantAta && merchantStr) tx.add(createMerchantAtaInstruction(payerStr, merchantStr, merchantAtaStr));
   tx.add(ix);
   tx.feePayer = payer;
   tx.recentBlockhash = blockhash;
@@ -616,10 +782,11 @@ function payReadiness(input) {
     return { allowed: false, reason: 'Could not check the merchant USDC account. Try again — the network check failed.', warning: null };
   }
   if (input.merchantAtaExists === false) {
-    if (input.walletDemo) return { allowed: true, reason: 'Demo mode — no real transaction will be sent.', warning: 'The merchant has no USDC account yet. On mainnet they must create it before they can receive USDC.' };
-    return { allowed: false, reason: 'The merchant has no USDC account yet — they must create it before they can receive USDC.', warning: null };
+    var rentText = formatSolLamports(input.merchantAtaRentLamports);
+    if (input.walletDemo) return { allowed: true, needsMerchantAtaCreation: true, reason: 'Demo mode — no real transaction will be sent. A real payment would create the merchant USDC account in the same transaction for about ' + rentText + ' SOL rent paid by you.', warning: 'Demo: merchant has no USDC account; in a real payment it would be created in the same transaction for about ' + rentText + ' SOL rent paid by you. Nothing is created or sent in demo mode.' };
+    return { allowed: true, needsMerchantAtaCreation: true, reason: 'Merchant has no USDC account yet — it will be created in this same transaction before the swap/transfer, and you pay about ' + rentText + ' SOL one-time rent + network fee.', warning: 'Merchant USDC account will be created in this transaction before the swap/transfer. You (the payer) pay the one-time rent of about ' + rentText + ' SOL plus the network fee; the merchant still receives the full USDC amount above.' };
   }
-  return { allowed: true, reason: input.walletDemo ? 'Demo mode — no real transaction will be sent.' : 'Ready to pay.', warning: null };
+  return { allowed: true, needsMerchantAtaCreation: false, reason: input.walletDemo ? 'Demo mode — no real transaction will be sent.' : 'Ready to pay.', warning: null };
 }
 
 /* ---------- UI (browser only) ---------- */
@@ -639,7 +806,7 @@ var state = {
   // the merchant USDC-account check that gates payment.
   lastQuote: null,
   wallet: { provider: null, address: null, demo: false, providerObj: null },
-  merchantAta: { checked: false, exists: null, error: null, ata: null },
+  merchantAta: { checked: false, exists: null, error: null, ata: null, rentLamports: null },
   ataTimer: null,
   reviewOpen: false,
   payDone: false,
@@ -722,7 +889,8 @@ function payAllowed() {
     merchantAddress: ($('merchantWallet') ? $('merchantWallet').value.trim() : ''),
     merchantAtaChecked: state.merchantAta.checked,
     merchantAtaExists: state.merchantAta.exists,
-    merchantAtaError: state.merchantAta.error
+    merchantAtaError: state.merchantAta.error,
+    merchantAtaRentLamports: state.merchantAta.rentLamports
   });
 }
 
@@ -1076,8 +1244,8 @@ function renderAtaHint() {
     return;
   }
   if (a.exists === false) {
-    el.textContent = 'This merchant has no USDC account yet. They must create one (a small one-time rent) before they can receive USDC.';
-    el.className = 'hint bad';
+    el.textContent = 'This merchant has no USDC account yet — your payment will create it in the same transaction before the swap/transfer. You pay the one-time rent of about ' + formatSolLamports(state.merchantAta.rentLamports) + ' SOL + network fee.';
+    el.className = 'hint';
     return;
   }
   el.textContent = 'Merchant USDC account exists — they can receive USDC.';
@@ -1086,14 +1254,14 @@ function renderAtaHint() {
 
 async function runAtaCheck() {
   var addr = $('merchantWallet').value.trim();
-  state.merchantAta = { checked: false, exists: null, error: null, ata: null };
+  state.merchantAta = { checked: false, exists: null, error: null, ata: null, rentLamports: null };
   renderAtaHint();
   updatePayButton();
   if (!isValidSolanaAddress(addr)) { renderAtaHint(); updatePayButton(); return; }
   var result = await checkMerchantAta(addr);
   // Ignore stale results if the address changed while checking.
   if ($('merchantWallet').value.trim() !== addr) return;
-  state.merchantAta = { checked: true, exists: result.exists, error: result.error, ata: result.ata };
+  state.merchantAta = { checked: true, exists: result.exists, error: result.error, ata: result.ata, rentLamports: result.rentLamports };
   renderAtaHint();
   updatePayButton();
 }
@@ -1125,6 +1293,16 @@ function renderReview() {
     $('reviewMin').textContent = 'Unavailable — swap quote failed';
   }
   $('reviewMerchant').textContent = $('merchantWallet').value.trim();
+  var reviewAta = $('reviewAta');
+  if (reviewAta) {
+    reviewAta.textContent = state.merchantAta.exists === false
+      ? 'Will be created in this transaction — you pay one-time rent of about ' + formatSolLamports(state.merchantAta.rentLamports) + ' SOL + network fee'
+      : state.merchantAta.exists === true
+        ? 'Already exists — no rent to pay'
+        : state.merchantAta.error
+          ? 'Could not check — real payment stays locked until the check succeeds'
+          : 'Checking…';
+  }
 }
 
 function openReview() {
@@ -1182,11 +1360,22 @@ async function confirmPay() {
       });
       return;
     }
+    var needsMerchantAta = state.merchantAta.exists === false;
+    var merchantAddress = $('merchantWallet').value.trim();
+    await checkPayerFunds({
+      payer: state.wallet.address,
+      tokenSymbol: q.token.symbol,
+      tokenMint: q.token.mint,
+      tokenDecimals: q.token.decimals,
+      amountBaseUnits: q.quote.amountBaseUnits,
+      needsMerchantAta: needsMerchantAta,
+      merchantAtaRentLamports: state.merchantAta.rentLamports
+    });
     var signature;
     if (!q.quote.swapNeeded) {
       // USDC: direct transfer of the exact quoted amount.
       var blockhash = await getLatestBlockhash();
-      var tx = buildDirectTransferTx(state.wallet.address, state.merchantAta.ata, q.quote.amountBaseUnits, blockhash);
+      var tx = buildDirectTransferTx(state.wallet.address, state.merchantAta.ata, q.quote.amountBaseUnits, blockhash, merchantAddress, needsMerchantAta);
       var sent = await state.wallet.providerObj.signAndSendTransaction(tx);
       signature = sent && sent.signature ? sent.signature : (typeof sent === 'string' ? sent : null);
       if (!signature) throw new Error('The wallet did not return a transaction signature. No payment was confirmed.');
@@ -1195,6 +1384,7 @@ async function confirmPay() {
       if (!q.quote.quoteResponse) throw new Error('The stored quote is missing its Jupiter response — refresh prices and try again. No payment was sent.');
       var swapB64 = await fetchSwapTransaction(q.quote.quoteResponse, state.wallet.address, state.merchantAta.ata);
       var swapTx = deserializeSwapTransaction(swapB64);
+      if (needsMerchantAta) swapTx = (await prependMerchantAtaCreation(swapTx, state.wallet.address, merchantAddress, state.merchantAta.ata)).transaction;
       var sentSwap = await state.wallet.providerObj.signAndSendTransaction(swapTx);
       signature = sentSwap && sentSwap.signature ? sentSwap.signature : (typeof sentSwap === 'string' ? sentSwap : null);
       if (!signature) throw new Error('The wallet did not return a transaction signature. No payment was confirmed.');
@@ -1599,6 +1789,14 @@ if (typeof module !== 'undefined' && module.exports) {
     rpcCall: rpcCall, checkMerchantAta: checkMerchantAta,
     getLatestBlockhash: getLatestBlockhash,
     buildDirectTransferTx: buildDirectTransferTx,
+    createMerchantAtaInstruction: createMerchantAtaInstruction,
+    instructionCreatesAta: instructionCreatesAta,
+    prependMerchantAtaCreation: prependMerchantAtaCreation,
+    checkPayerFunds: checkPayerFunds,
+    formatSolLamports: formatSolLamports,
+    formatBaseUnits: formatBaseUnits,
+    FALLBACK_ATA_RENT_LAMPORTS: FALLBACK_ATA_RENT_LAMPORTS,
+    ESTIMATED_FEE_LAMPORTS: ESTIMATED_FEE_LAMPORTS,
     confirmSignature: confirmSignature, payReadiness: payReadiness,
     walletBrowseLink: walletBrowseLink,
     JUPITER_SWAP: JUPITER_SWAP, SOLANA_RPC: SOLANA_RPC, SOLANA_RPCS: SOLANA_RPCS, SOLSCAN_TX: SOLSCAN_TX,
