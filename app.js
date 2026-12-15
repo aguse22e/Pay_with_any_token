@@ -1119,8 +1119,8 @@ function walletProvider(kind) {
 function walletBrowseLink(kind, pageUrl, refUrl) {
   var url = encodeURIComponent(pageUrl);
   var ref = encodeURIComponent(refUrl);
-  if (kind === 'phantom') return 'https://phantom.app/ul/browse/' + url + '?ref=' + ref;
-  if (kind === 'solflare') return 'https://solflare.com/ul/v1/browse/' + url + '?ref=' + ref;
+  if (kind === 'phantom') return 'https://phantom.com/ul/browse/' + url + '?ref=' + ref;
+  if (kind === 'solflare') return 'https://solflare.com/ul/browse/' + url + '?ref=' + ref;
   return null;
 }
 
