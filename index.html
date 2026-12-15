@@ -14,7 +14,7 @@
 <meta name="theme-color" content="#FCFCF9">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://api.coingecko.com https://pro-api.coingecko.com https://lite-api.jup.ag https://solana-rpc.publicnode.com https://public-solana-mainnet.rpcnode.dev https://public.rpc.solanavibestation.com https://rpc.magicblock.app https://api.mainnet-beta.solana.com; script-src 'self'; style-src 'self'; img-src data:; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
 <title>Pay with Any Token — Solana Pay checkout in IDR</title>
-<link rel="stylesheet" href="styles.css?v=20261215-0013">
+<link rel="stylesheet" href="styles.css?v=20261215-0014">
 </head>
 <body>
 <div class="wrap">
@@ -174,7 +174,7 @@
     <label for="merchantWallet">Merchant Solana wallet (receives USDC)
       <input id="merchantWallet" type="text" placeholder="Paste merchant wallet address" autocomplete="off" spellcheck="false">
     </label>
-    <p id="walletHint" class="hint">Paste the wallet that will receive the USDC settlement.</p>
+    <p id="walletHint" class="hint">Paste the wallet that will receive the USDC settlement. If it has no USDC account yet, your payment creates it in the same transaction and you cover the small one-time rent (about 0.00203928 SOL) plus the network fee.</p>
     <p id="ataHint" class="hint"></p>
 
     <div id="merchantSummary" class="summary hidden" aria-live="polite">
@@ -223,6 +223,7 @@
       <div class="stat"><dt>Route</dt><dd id="reviewRoute">—</dd></div>
       <div class="stat stat-wide"><dt>Minimum received (0.5% slippage)</dt><dd id="reviewMin">—</dd></div>
       <div class="stat stat-wide"><dt>Merchant wallet</dt><dd><code id="reviewMerchant">—</code></dd></div>
+        <div class="stat stat-wide"><dt>Merchant USDC account</dt><dd id="reviewAta">—</dd></div>
     </dl>
     <p id="reviewFee" class="note">Your wallet will show the exact Solana network fee before you sign. Nothing is sent until you approve it there.</p>
     <p id="reviewWarning" class="warning hidden"></p>
@@ -253,6 +254,6 @@
 
 <script src="config.js"></script>
 <script src="vendor/solana-web3.iife.min.js"></script>
-<script src="app.js?v=20261215-0013"></script>
+<script src="app.js?v=20261215-0014"></script>
 </body>
 </html>
