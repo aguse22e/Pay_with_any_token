@@ -92,7 +92,15 @@ Stack: HTML, CSS, vanilla JavaScript and PHP. No framework, no build step.
 
 ## Screenshots
 
-Screenshots will be added here before submission. The demo video (max 3 minutes) shows the radar in demo mode and, once the key is configured on the server, in live mode.
+Demo mode with the labelled sample snapshot:
+
+![Trending pools](screenshots/01-trending-pools.png)
+
+![New pools](screenshots/02-new-pools.png)
+
+![Ecosystem tokens](screenshots/03-ecosystem-tokens.png)
+
+![Risk score detail](screenshots/04-risk-detail.png)
 
 ## Data credit
 
