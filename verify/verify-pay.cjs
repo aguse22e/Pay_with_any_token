@@ -260,7 +260,7 @@ function baseInput(overrides) {
   check('no Phase 1 wording left', html.indexOf('Phase 1, quote only') === -1 && html.indexOf('Pay (coming in phase 2)') === -1 && html.indexOf('Pay · Phase 2') === -1);
   check('step 4 is a live Pay step', /data-step="4" class="step"><span class="step-num"[^<]*<\/span><span class="step-label">Pay<\/span>/.test(html));
   check('review shows merchant USDC account row', html.includes('id="reviewAta"'));
-  check('cache version bumped to 20261215-0015', html.includes('app.js?v=20261215-0015') && html.includes('styles.css?v=20261215-0015'));
+  check('cache version bumped to 20261215-0016', html.includes('app.js?v=20261215-0016') && html.includes('styles.css?v=20261215-0016'));   check('solflare browse deeplink uses official /ul/browse format', js.includes("'https://solflare.com/ul/browse/'") && !js.includes('solflare.com/ul/v1/browse'));   check('phantom browse deeplink uses official /ul/browse format', js.includes("'https://phantom.com/ul/browse/'"));
   check('confirmPay creates ATA in swap tx and checks payer funds', js.includes('prependMerchantAtaCreation(swapTx') && js.includes('await checkPayerFunds({') && js.includes('createMerchantAtaInstruction(payerStr'));
   check('demo banner present in markup', html.indexOf('id="demoBanner"') !== -1 && /Demo mode/.test(html));
   check('demo result has no signature link', (function () {
