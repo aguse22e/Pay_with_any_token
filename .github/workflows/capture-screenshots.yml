@@ -27,19 +27,16 @@ jobs:
           url = "https://aguse22e.github.io/Pay_with_any_token/"
           with sync_playwright() as p:
               browser = p.chromium.launch()
-              page = browser.new_page(viewport={"width": 1100, "height": 950})
+              context = browser.new_context(viewport={"width": 1100, "height": 950}, bypass_csp=True)
+              page = context.new_page()
               page.goto(url, wait_until="domcontentloaded", timeout=60000)
-              page.wait_for_function(
-                  "document.body.innerText.includes('Merchant receives')"
-                  " && !document.body.innerText.includes('Loading live prices')",
-                  timeout=60000,
-              )
-              page.wait_for_timeout(1500)
+              page.get_by_text("Merchant receives").first.wait_for(timeout=60000)
+              page.wait_for_timeout(6000)
               page.screenshot(path="docs/screenshots/01-live-quote-sol.png")
               page.locator("button", has_text="BONK").first.click()
               page.wait_for_timeout(2000)
               page.screenshot(path="docs/screenshots/02-pay-with-bonk.png")
-              page.evaluate("window.scrollTo(0, document.body.scrollHeight)")
+              page.keyboard.press("End")
               page.wait_for_timeout(1000)
               page.screenshot(path="docs/screenshots/03-payment-and-price-source.png")
               browser.close()
