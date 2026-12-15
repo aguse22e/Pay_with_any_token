@@ -16,19 +16,15 @@ Prizes (this track): 1st $3,000 USDC + 1-year CoinGecko API Lite plan;
   57289dfe85725c6b7cb409f6a758fd516eca68ba, contents read back and verified
   (project README, no config.js/.taste-skill/shots/secrets).
   https://github.com/aguse22e/Pay_with_any_token
-- [ ] Live app / demo link (GitHub Pages) — repo pushed 13 Dec 2026, Pages
-  NOT enabled yet (aguse22e.github.io/Pay_with_any_token/ returned 404;
-  connector has no Pages tool). Manual one-click step for user: repo
-  Settings > Pages > Deploy from a branch > main / (root) > Save. Then
-  verify the live demo shows live prices as a judge opening it first time.
-- [ ] Demo video, max 3 minutes (YouTube, Loom, or X) — not made yet
+- [x] Live app / demo link (GitHub Pages) — DONE: demo Pages live https://aguse22e.github.io/Pay_with_any_token/
+- [x] Demo video, max 3 minutes (YouTube, Loom, or X) — DONE 15 Dec 2026, 102 seconds, Unlisted, final link https://youtu.be/PCrf5SeqIDI (includes screenshot "Payment confirmed on Solana" and transaction proof card)
 - [x] README with setup steps — done (`README.md`)
-- [x] `.env.example` / config template with no real keys — done (`config.example.js`)
+- [x] `.env.example` / config template with no real keys — DONE, placeholder only (`.env.example` and `config.example.js`)
 - [x] README "How CoinGecko API is used" section — done
 - [x] README "How Solana is used" section — done
-- [ ] 2–4 screenshots or GIFs in the README — pending (take after Pages deploy)
+- [x] 2–4 screenshots or GIFs in the README — DONE, 3 screenshots in `docs/screenshots/`
 - [x] CoinGecko attribution wherever prices are shown — done ("Data by CoinGecko")
-- [ ] Team names on X for the submission form — @AIBuzz01 (public, confirmed 5 Dec)
+- [x] Team names on X for the submission form — DONE: @AIBuzz01 (public, confirmed 5 Dec)
 
 ## Before the deadline
 
@@ -55,12 +51,7 @@ Prizes (this track): 1st $3,000 USDC + 1-year CoinGecko API Lite plan;
       pay gate (fresh quote + wallet + valid merchant + not self-payment +
       merchant USDC account exists on-chain), USDC direct transfer,
       Jupiter swap with USDC straight to the merchant's USDC account,
-      on-chain confirmation + Solscan link on success. CAVEAT: the Jupiter
-      swap endpoint is unresponsive from this machine (quote works; swap
-      POST hung ~300 s once, 60 s timeout on a bounded retry) — the swap
-      path is untested with a real transaction and needs the user to connect
-      Phantom and sign once from a browser that can reach Jupiter. No
-      further retries without fresh user approval.
+      on-chain confirmation + Solscan link on success. DONE (mainnet): the swap succeeded on mainnet — the merchant received 0.002711 USDC. Proof: https://solscan.io/tx/fL8uzcF7f5TViNEM6ujQFGsgJNmMAZFFz1gFPVc2ie6vzVgwmz9dJhxPDvEPrEcXhJKkabhLXra3bzm2rAKL9G5
 - [x] Optional: onchain pool details — BUILT 13 Dec 2026. "On-chain pool"
       panel shows deepest pool name, DEX price, USD reserve, 24h volume for
       the selected token via pro-api.coingecko.com onchain endpoints, ONLY
@@ -70,12 +61,12 @@ Prizes (this track): 1st $3,000 USDC + 1-year CoinGecko API Lite plan;
       CHECKS PASSED, parseTopPool unit fixture, jsdom no-key render (empty
       state visible, no JS errors). verify-pay could not run: its
       /tmp/phase2 @solana/web3.js dependency is gone from this machine
-      (pre-existing, unrelated). Live pool fetch untested until key arrives.
+      (pre-existing, unrelated). Live pool fetch not yet verified until key arrives.
       NOTE: never put the key in the public Pages deployment — config.js on
       a hosted page is visible to every visitor; local use only.
 - [ ] Verify the deployed demo end to end from a phone (judges run it from the README).
-- [ ] Record the demo video (max 3 min) and upload it.
-- [ ] Submit on Superteam Earn before 16 Dec 2026, 06:59 WIB.
+- [x] Record the demo video (max 3 min) and upload it — DONE 15 Dec 2026, 102 seconds, Unlisted, final link https://youtu.be/PCrf5SeqIDI
+- [x] Submit on Superteam Earn before 16 Dec 2026, 06:59 WIB — DONE 15 Dec 2026: Submission Received, and video updated successfully with final link https://youtu.be/PCrf5SeqIDI
 
 ## Eligibility notes (from the listing)
 
@@ -128,16 +119,13 @@ Prizes (this track): 1st $3,000 USDC + 1-year CoinGecko API Lite plan;
   down — all "No payment was sent"), mocked RPC (ATA exists / missing /
   check error), and confirmation polling. Static checks: zero innerHTML,
   CSP (three hosts), vendored bundle SHA-256 recorded in README.
-- Jupiter lite quote re-verified live from the VM: 0.01 SOL → USDC, HTTP 200,
-  outAmount 569,819. The swap POST is unresponsive from this VM (see the
-  caveat above); the swap code is written against Jupiter's documented API
-  and unit-tested with mocks only.
+- Jupiter lite quote re-verified live from the VM: 0.01 SOL to USDC, HTTP 200, outAmount 569,819. DONE (mainnet): a real swap succeeded and the merchant received 0.002711 USDC. Proof: https://solscan.io/tx/fL8uzcF7f5TViNEM6ujQFGsgJNmMAZFFz1gFPVc2ie6vzVgwmz9dJhxPDvEPrEcXhJKkabhLXra3bzm2rAKL9G5
 - Headless render (1280px + 360px, real CoinGecko/Jupiter quote data,
   canned RPC, stubbed Phantom that rejects signing, swap stubbed to 500):
   wallet connected + Pay enabled, review panel, demo mode end to end
   (labelled, no signature), USDC rejection error, SOL swap 500 error —
   all five screenshots inspected. Only console errors: the expected
-  config.js 404 and the stubbed 500. The 7 original defects stay fixed.
+  missing-config.js note and the stubbed 500. The 7 original defects stay fixed.
   Remaining nits: "Show full"/"Copy" wrap to two lines in the prefill
   summary; demo Pay label wraps to two lines at 360px; the swap error
   shows Jupiter's raw JSON body (capped at 200 chars).
