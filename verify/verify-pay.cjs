@@ -35,7 +35,7 @@ function baseInput(overrides) {
     hasQuote: true, quoteStale: false,
     walletConnected: true, walletDemo: false, walletAddress: PAYER,
     merchantAddress: MERCHANT,
-    merchantAtaChecked: true, merchantAtaExists: true, merchantAtaError: null
+    merchantAtaChecked: true, merchantAtaExists: true, merchantAtaError: null, merchantAtaRentLamports: 2039280
   };
   if (overrides) for (var k in overrides) input[k] = overrides[k];
   return input;
@@ -59,13 +59,13 @@ function baseInput(overrides) {
   r = app.payReadiness(baseInput({ merchantAtaError: 'boom' }));
   check('gate: ATA check error blocks (real)', r.allowed === false && /Could not check/.test(r.reason), r.reason);
   r = app.payReadiness(baseInput({ merchantAtaExists: false }));
-  check('gate: ATA missing blocks (real)', r.allowed === false && /no USDC account/.test(r.reason), r.reason);
+  check('gate: ATA missing allowed with same-tx creation + rent warning (real)', r.allowed === true && r.needsMerchantAtaCreation === true && /created in this transaction/.test(r.warning) && /0[.]00203928 SOL/.test(r.warning), r.warning);
   r = app.payReadiness(baseInput());
   check('gate: all ok allows (real)', r.allowed === true && /Ready to pay/.test(r.reason), r.reason);
   r = app.payReadiness(baseInput({ walletDemo: true }));
   check('gate: all ok allows (demo)', r.allowed === true && /Demo mode/.test(r.reason), r.reason);
   r = app.payReadiness(baseInput({ walletDemo: true, merchantAtaExists: false }));
-  check('gate: ATA missing is warning only (demo)', r.allowed === true && r.warning !== null && /no USDC account/.test(r.warning), r.warning);
+  check('gate: ATA missing allowed in demo with same-tx rent warning', r.allowed === true && r.needsMerchantAtaCreation === true && /created in the same transaction/.test(r.warning) && /0[.]00203928 SOL/.test(r.warning), r.warning);
   r = app.payReadiness(baseInput({ walletDemo: true, merchantAtaError: 'boom' }));
   check('gate: ATA error is warning only (demo)', r.allowed === true && r.warning !== null && /could not be checked/i.test(r.warning), r.warning);
 
@@ -116,6 +116,9 @@ function baseInput(overrides) {
   threw = false;
   try { app.buildDirectTransferTx(PAYER, derivedMerchant, 0, fakeBlockhash); } catch (e) { threw = /greater than 0/.test(e.message); }
   check('direct tx rejects zero amount', threw);
+  var directCreate = app.buildDirectTransferTx(PAYER, derivedMerchant, '6200000', fakeBlockhash, MERCHANT, true);
+  var createIx = directCreate.instructions[0];
+  check('direct tx creates merchant ATA first (idempotent, payer-funded)', directCreate.instructions.length === 2 && app.instructionCreatesAta(createIx, derivedMerchant) && createIx.data[0] === 1 && createIx.keys[0].pubkey.toBase58() === PAYER && createIx.keys[0].isSigner && createIx.keys[2].pubkey.toBase58() === MERCHANT && directCreate.instructions[1].programId.toBase58() === app.TOKEN_PROGRAM_ID_STR);
 
   /* --- swap deserialization on a real versioned tx fixture --- */
   var kp = web3.Keypair.generate();
@@ -132,6 +135,11 @@ function baseInput(overrides) {
   threw = false;
   try { app.deserializeSwapTransaction('!!!not-base64!!!'); } catch (e) { threw = /No payment was sent/.test(e.message); }
   check('deserializeSwapTransaction rejects garbage honestly', threw);
+  var preparedSwap = await app.prependMerchantAtaCreation(vtx, kp.publicKey.toBase58(), MERCHANT, derivedMerchant);
+  var preparedIxs = web3.TransactionMessage.decompile(preparedSwap.transaction.message).instructions;
+  check('swap tx prepends merchant ATA creation before swap instructions', preparedSwap.added === true && preparedIxs.length === 2 && app.instructionCreatesAta(preparedIxs[0], derivedMerchant) && preparedIxs[0].data[0] === 1 && preparedIxs[1].programId.toBase58() === '11111111111111111111111111111111' && preparedSwap.transaction.serialize().length <= 1232);
+  var preparedAgain = await app.prependMerchantAtaCreation(preparedSwap.transaction, kp.publicKey.toBase58(), MERCHANT, derivedMerchant);
+  check('swap tx does not duplicate ATA creation already present', preparedAgain.added === false && preparedAgain.alreadyInTransaction === true);
 
   /* --- fetchSwapTransaction with mocked fetch --- */
   function mockFetch(status, body, shouldThrow) {
@@ -197,10 +205,35 @@ function baseInput(overrides) {
   check('checkMerchantAta exists=true when account present', ataOk.exists === true && ataOk.ata === derivedMerchant);
   var ataMissing = await app.checkMerchantAta(MERCHANT, mockRpc({ value: null }));
   check('checkMerchantAta exists=false when account absent', ataMissing.exists === false && ataMissing.error === null);
+  check('checkMerchantAta missing returns rent figure', ataMissing.rentLamports === app.FALLBACK_ATA_RENT_LAMPORTS, ataMissing.rentLamports);
+  var rentFetch = async function (url, opts) { var body = JSON.parse(opts.body); var result = body.method === 'getMinimumBalanceForRentExemption' ? 2039280 : { value: null }; return { ok: true, status: 200, json: async function () { return { result: result }; } }; };
+  var missingLive = await app.checkMerchantAta(MERCHANT, rentFetch);
+  check('checkMerchantAta fetches live rent for missing account', missingLive.exists === false && missingLive.rentLamports === 2039280, missingLive.rentLamports);
   var ataErr = await app.checkMerchantAta(MERCHANT, mockRpc(null, true));
   check('checkMerchantAta error is distinct from missing', ataErr.exists === null && ataErr.error !== null);
   var ataBad = await app.checkMerchantAta('notanaddress', mockRpc({ value: null }));
   check('checkMerchantAta invalid address errors', ataBad.exists === null && ataBad.error !== null);
+
+  /* --- checkPayerFunds: token + SOL/rent/fee balances --- */
+  function balanceFetch(solLamports, tokenAmount) {
+    return async function (url, opts) {
+      var body = JSON.parse(opts.body);
+      var result = body.method === 'getBalance' ? { value: solLamports } : { value: { amount: tokenAmount, decimals: 6 } };
+      return { ok: true, status: 200, json: async function () { return { result: result }; } };
+    };
+  }
+  var fundsInput = { payer: PAYER, tokenSymbol: 'USDT', tokenMint: 'Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB', tokenDecimals: 6, amountBaseUnits: '1000000', needsMerchantAta: true, merchantAtaRentLamports: 2039280 };
+  var funds = await app.checkPayerFunds(fundsInput, balanceFetch(10000000, '2000000'));
+  check('checkPayerFunds passes with token + rent + fee covered', funds.rentLamports === 2039280 && funds.solNeededLamports === 2039280 + app.ESTIMATED_FEE_LAMPORTS);
+  var fundsErr = '';
+  try { await app.checkPayerFunds(fundsInput, balanceFetch(100000, '2000000')); } catch (e) { fundsErr = e.message; }
+  check('checkPayerFunds blocks when SOL cannot cover rent + fee', /Insufficient SOL/.test(fundsErr) && /0[.]00203928 SOL one-time rent/.test(fundsErr), fundsErr);
+  fundsErr = '';
+  try { await app.checkPayerFunds(fundsInput, balanceFetch(10000000, '500000')); } catch (e) { fundsErr = e.message; }
+  check('checkPayerFunds blocks when token balance is short', /Insufficient USDT/.test(fundsErr), fundsErr);
+  fundsErr = '';
+  try { await app.checkPayerFunds({ payer: PAYER, tokenSymbol: 'SOL', tokenMint: 'So11111111111111111111111111111111111111112', tokenDecimals: 9, amountBaseUnits: '5000000', needsMerchantAta: true, merchantAtaRentLamports: 2039280 }, balanceFetch(6000000, '0')); } catch (e) { fundsErr = e.message; }
+  check('checkPayerFunds SOL payment includes amount + rent + fee', /Insufficient SOL/.test(fundsErr), fundsErr);
 
   /* --- confirmSignature with mocked RPC --- */
   var calls = 0;
@@ -222,11 +255,13 @@ function baseInput(overrides) {
   check('zero innerHTML in index.html', (html.match(/innerHTML/g) || []).length === 0);
   check('vendor script tag present', html.indexOf('vendor/solana-web3.iife.min.js') !== -1);
   check('three <script src> tags', (html.match(/<script src=/g) || []).length === 3);
-  check('CSP connect-src includes Solana RPC',
-    /connect-src 'self' https:\/\/api\.coingecko\.com https:\/\/lite-api\.jup\.ag https:\/\/api\.mainnet-beta\.solana\.com/.test(html));
+  check('CSP connect-src includes Solana RPC', /connect-src 'self'[^\"]*https:\/\/lite-api\.jup\.ag[^\"]*https:\/\/api\.mainnet-beta\.solana\.com/.test(html));
   check('CSP script-src still self', /script-src 'self'/.test(html));
   check('no Phase 1 wording left', html.indexOf('Phase 1, quote only') === -1 && html.indexOf('Pay (coming in phase 2)') === -1 && html.indexOf('Pay · Phase 2') === -1);
   check('step 4 is a live Pay step', /data-step="4" class="step"><span class="step-num"[^<]*<\/span><span class="step-label">Pay<\/span>/.test(html));
+  check('review shows merchant USDC account row', html.includes('id="reviewAta"'));
+  check('cache version bumped to 20261215-0014', html.includes('app.js?v=20261215-0014') && html.includes('styles.css?v=20261215-0014'));
+  check('confirmPay creates ATA in swap tx and checks payer funds', js.includes('prependMerchantAtaCreation(swapTx') && js.includes('await checkPayerFunds({') && js.includes('createMerchantAtaInstruction(payerStr'));
   check('demo banner present in markup', html.indexOf('id="demoBanner"') !== -1 && /Demo mode/.test(html));
   check('demo result has no signature link', (function () {
     var demoBlock = html.slice(html.indexOf('id="resultDemo"'), html.indexOf('id="resultDemo"') + 200);
