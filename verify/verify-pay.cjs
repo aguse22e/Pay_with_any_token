@@ -260,7 +260,7 @@ function baseInput(overrides) {
   check('no Phase 1 wording left', html.indexOf('Phase 1, quote only') === -1 && html.indexOf('Pay (coming in phase 2)') === -1 && html.indexOf('Pay · Phase 2') === -1);
   check('step 4 is a live Pay step', /data-step="4" class="step"><span class="step-num"[^<]*<\/span><span class="step-label">Pay<\/span>/.test(html));
   check('review shows merchant USDC account row', html.includes('id="reviewAta"'));
-  check('cache version bumped to 20261215-0014', html.includes('app.js?v=20261215-0014') && html.includes('styles.css?v=20261215-0014'));
+  check('cache version bumped to 20261215-0015', html.includes('app.js?v=20261215-0015') && html.includes('styles.css?v=20261215-0015'));
   check('confirmPay creates ATA in swap tx and checks payer funds', js.includes('prependMerchantAtaCreation(swapTx') && js.includes('await checkPayerFunds({') && js.includes('createMerchantAtaInstruction(payerStr'));
   check('demo banner present in markup', html.indexOf('id="demoBanner"') !== -1 && /Demo mode/.test(html));
   check('demo result has no signature link', (function () {
