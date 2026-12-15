@@ -9,6 +9,8 @@ track**. Deadline: 15 December 2026, 23:59 UTC (16 December 2026, 06:59 WIB).
 
 **Live demo:** https://aguse22e.github.io/Pay_with_any_token/
 
+Demo video (102 seconds): https://youtu.be/PCrf5SeqIDI
+
 Price and market data: **Data by CoinGecko** (see "How CoinGecko API is used"
 below).
 
