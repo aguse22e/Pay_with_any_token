@@ -763,9 +763,9 @@ button.secondary:focus-visible { outline: 2px solid var(--ink); outline-offset: 
   cursor: grab;
   touch-action: none;
 }
-.slide-pay-thumb:active { cursor: grabbing; }
+.slide-pay { cursor: grab; } .slide-pay:active { cursor: grabbing; } .slide-pay-thumb { pointer-events: none; }
 .slide-pay-thumb:focus-visible { outline: 3px solid var(--green); outline-offset: 2px; }
-.slide-pay.is-disabled {
+.slide-pay.is-disabled { cursor: not-allowed;
   background: var(--disabled-bg);
   border-color: var(--hairline);
   color: var(--disabled-text);
