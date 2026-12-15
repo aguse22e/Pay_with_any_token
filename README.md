@@ -16,7 +16,7 @@ USDC output goes straight to the merchant's USDC account. The merchant's
 USDC account is checked on-chain before payment. If it does not exist
 yet, the payment transaction creates it idempotently in the same
 transaction, before the Jupiter swap or direct transfer; the payer covers
-the one-time rent (about 0.00203928 SOL, fetched live and shown in the
+the one-time rent (about 0.000754475 SOL at current rent, fetched live and shown in the
 review) plus the network fee. If the account check itself fails, a real
 payment stays blocked with a clear explanation. A clearly
 labelled demo mode walks the whole flow without a wallet and never sends
